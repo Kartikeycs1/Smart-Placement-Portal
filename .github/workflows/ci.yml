@@ -13,3 +13,6 @@ jobs:
       - name: Frontend build
         working-directory: frontend
         run: npm install && npm run build
+      - name: Admin frontend build
+        working-directory: admin-frontend
+        run: npm install && npm run build

@@ -2,6 +2,10 @@ const router = require('express').Router();
 const pool = require('../config/db');
 const { auth, role, verified, wrap } = require('../middleware/auth');
 const { notify } = require('../utils/notify');
+const { BRANCHES, isNum, isInt, isId } = require('../utils/validate');
+
+// Reject non-numeric :id before it reaches Postgres (would otherwise be a 500)
+router.param('id', (req, res, next, v) => (isId(v) ? next() : res.status(400).json({ error: 'Invalid id' })));
 
 const ELIGIBLE_FROM = `
   FROM drives d
@@ -14,13 +18,16 @@ const ELIGIBLE_FROM = `
 
 router.post('/', auth, role('company'), verified, wrap(async (req, res) => {
   const { title, description, package_lpa, location, deadline, branches = [], min_cgpa = 0, max_backlogs = 0 } = req.body;
-  if (!title || !deadline || new Date(deadline) <= new Date()) return res.status(400).json({ error: 'Title and a future deadline required' });
+  if (typeof title !== 'string' || !title.trim() || !deadline || !(new Date(deadline) > new Date())) return res.status(400).json({ error: 'Title and a future deadline required' });
+  if (!Array.isArray(branches) || !branches.every((b) => BRANCHES.includes(b))) return res.status(400).json({ error: 'Invalid branches' });
+  if (!isNum(min_cgpa, 0, 10) || !isInt(max_backlogs, 0)) return res.status(400).json({ error: 'Min CGPA must be 0-10 and max backlogs a whole number >= 0' });
+  if (package_lpa != null && package_lpa !== '' && !isNum(package_lpa, 0, 9999)) return res.status(400).json({ error: 'Invalid package' });
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
     const d = await client.query(
       'INSERT INTO drives (company_id,title,description,package_lpa,location,deadline) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id',
-      [req.user.id, title, description || '', package_lpa || null, location || '', deadline]);
+      [req.user.id, title, description || '', (package_lpa === '' ? null : package_lpa) ?? null, location || '', deadline]);
     await client.query('INSERT INTO eligibility_criteria (drive_id,branches,min_cgpa,max_backlogs) VALUES ($1,$2,$3,$4)',
       [d.rows[0].id, branches, min_cgpa, max_backlogs]);
     await client.query(`INSERT INTO notifications (user_id,message,type)
@@ -103,7 +110,7 @@ router.get('/:id/rounds', auth, role('company'), ownDrive, wrap(async (req, res)
 
 router.post('/:id/rounds', auth, role('company'), ownDrive, wrap(async (req, res) => {
   const { name, seq } = req.body;
-  if (!name || !(seq >= 1)) return res.status(400).json({ error: 'Round name and sequence >= 1 required' });
+  if (typeof name !== 'string' || !name.trim() || !isInt(seq, 1, 50)) return res.status(400).json({ error: 'Round name and sequence >= 1 required' });
   try {
     const { rows } = await pool.query('INSERT INTO rounds (drive_id,seq,name) VALUES ($1,$2,$3) RETURNING *', [req.params.id, seq, name]);
     res.status(201).json(rows[0]);

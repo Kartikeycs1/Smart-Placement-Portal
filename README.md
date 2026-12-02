@@ -12,10 +12,10 @@ psql postgres://postgres:password@localhost:5432/placement_portal -f database/sc
 
 # 2. Backend
 cd backend
-cp .env.example .env        # edit DATABASE_URL and JWT_SECRET
+cp .env.example .env        # edit DATABASE_URL and set a random JWT_SECRET (32+ chars; the server refuses to start otherwise)
 npm install
 npm run create-admin        # creates the TPO login from ADMIN_EMAIL / ADMIN_PASSWORD
-npm run dev                 # http://localhost:5000
+npm run dev                 # http://localhost:5001
 
 # 3. User portal: students + companies (new terminal)
 cd frontend
@@ -55,3 +55,8 @@ TPO re-verification when academic data changes.
 
 ## Scrum evidence
 Keep sprint backlog, burndown and retrospectives in /documentation (see the synopsis for the 5-sprint plan).
+
+## Deploying on Render
+Backend = Web Service (root `backend`), user portal and admin portal = two Static Sites
+(roots `frontend` and `admin-frontend`, build `npm install && npm run build`, publish `dist`).
+Set `VITE_API_URL` on both static sites to the backend URL, and `CLIENT_ORIGIN` on the backend to both site URLs.

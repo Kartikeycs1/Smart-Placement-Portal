@@ -4,20 +4,23 @@ const jwt = require('jsonwebtoken');
 const pool = require('../config/db');
 const { auth, wrap } = require('../middleware/auth');
 
-const BRANCHES = ['CSE', 'IT', 'ECE', 'EE', 'ME', 'CE'];
+const { BRANCHES, isNum, isInt } = require('../utils/validate');
+
+// Used to keep login timing the same whether or not the email exists
+const DUMMY_HASH = bcrypt.hashSync('not-a-real-password', 12);
 
 router.post('/register', wrap(async (req, res) => {
   const { email, password, role } = req.body;
   if (!/^\S+@\S+\.\S+$/.test(email || '')) return res.status(400).json({ error: 'Valid email required' });
-  if (!password || password.length < 8) return res.status(400).json({ error: 'Password must be at least 8 characters' });
+  if (typeof password !== 'string' || password.length < 8 || Buffer.byteLength(password) > 72) return res.status(400).json({ error: 'Password must be 8-72 characters' });
   if (!['student', 'company'].includes(role)) return res.status(400).json({ error: 'Role must be student or company' });
 
   let s = {};
   if (role === 'student') {
     const { full_name, roll_no, branch, cgpa, backlogs } = req.body;
-    if (!full_name || !roll_no || !BRANCHES.includes(branch)) return res.status(400).json({ error: 'Name, roll number and valid branch required' });
-    if (!(cgpa >= 0 && cgpa <= 10) || !(backlogs >= 0)) return res.status(400).json({ error: 'CGPA must be 0-10 and backlogs >= 0' });
-    s = { full_name, roll_no, branch, cgpa, backlogs };
+    if (typeof full_name !== 'string' || typeof roll_no !== 'string' || !full_name.trim() || !roll_no.trim() || !BRANCHES.includes(branch)) return res.status(400).json({ error: 'Name, roll number and valid branch required' });
+    if (!isNum(cgpa, 0, 10) || !isInt(backlogs, 0)) return res.status(400).json({ error: 'CGPA must be 0-10 and backlogs a whole number >= 0' });
+    s = { full_name: full_name.trim(), roll_no: roll_no.trim().toUpperCase(), branch, cgpa, backlogs };
   } else if (!req.body.name) return res.status(400).json({ error: 'Company name required' });
 
   const hash = await bcrypt.hash(password, 12);
@@ -48,10 +51,12 @@ router.post('/register', wrap(async (req, res) => {
 // so an account can only sign in through its own portal.
 const loginHandler = (adminPortal) => wrap(async (req, res) => {
   const { email, password } = req.body;
-  const { rows } = await pool.query('SELECT * FROM users WHERE email=$1', [(email || '').toLowerCase()]);
+  if (typeof email !== 'string' || typeof password !== 'string') return res.status(400).json({ error: 'Email and password required' });
+  const { rows } = await pool.query('SELECT * FROM users WHERE email=$1', [email.toLowerCase()]);
   const u = rows[0];
   const portalOk = u && (u.role === 'admin') === adminPortal;
-  if (!portalOk || !(await bcrypt.compare(password || '', u.password_hash))) {
+  const match = await bcrypt.compare(password, portalOk ? u.password_hash : DUMMY_HASH);
+  if (!portalOk || !match) {
     return res.status(401).json({ error: 'Invalid email or password' });
   }
   const token = jwt.sign({ id: u.id, role: u.role }, process.env.JWT_SECRET, { expiresIn: adminPortal ? '2h' : '8h' });

@@ -3,6 +3,10 @@ const pool = require('../config/db');
 const { auth, role, verified, wrap } = require('../middleware/auth');
 const { notify } = require('../utils/notify');
 const { isEligible } = require('../utils/eligibility');
+const { isId } = require('../utils/validate');
+
+router.param('id', (req, res, next, v) => (isId(v) ? next() : res.status(400).json({ error: 'Invalid id' })));
+router.param('driveId', (req, res, next, v) => (isId(v) ? next() : res.status(400).json({ error: 'Invalid id' })));
 
 router.post('/drives/:driveId/apply', auth, role('student'), verified, wrap(async (req, res) => {
   const d = (await pool.query(`SELECT d.*, e.branches, e.min_cgpa, e.max_backlogs FROM drives d
@@ -47,6 +51,13 @@ const NEXT = { applied: ['shortlisted', 'rejected'], shortlisted: ['selected', '
 router.patch('/:id/status', auth, role('company'), ownApplication, wrap(async (req, res) => {
   const { status } = req.body;
   if (!(NEXT[req.appRow.status] || []).includes(status)) return res.status(400).json({ error: `Cannot move from ${req.appRow.status} to ${status}` });
+  if (status === 'selected') {
+    // If the drive has rounds, the student must have passed every one of them
+    const { rows } = await pool.query(`SELECT count(*)::int AS total,
+        count(*) FILTER (WHERE EXISTS(SELECT 1 FROM round_results rr WHERE rr.round_id=r.id AND rr.application_id=$2 AND rr.result='pass'))::int AS passed
+      FROM rounds r WHERE r.drive_id=$1`, [req.appRow.drive_id, req.params.id]);
+    if (rows[0].passed < rows[0].total) return res.status(400).json({ error: 'Student has not passed all rounds yet' });
+  }
   await pool.query('UPDATE applications SET status=$1 WHERE id=$2', [status, req.params.id]);
   await notify(req.appRow.student_id, `Your application for "${req.appRow.title}" is now: ${status}`, 'result');
   res.json({ message: 'Updated' });
@@ -54,13 +65,15 @@ router.patch('/:id/status', auth, role('company'), ownApplication, wrap(async (r
 
 router.post('/:id/results', auth, role('company'), ownApplication, wrap(async (req, res) => {
   const { round_id, result, remarks } = req.body;
+  if (['rejected', 'selected'].includes(req.appRow.status)) return res.status(400).json({ error: `Application is already ${req.appRow.status}` });
+  if (!isId(round_id)) return res.status(400).json({ error: 'Valid round_id required' });
   if (!['pass', 'fail'].includes(result)) return res.status(400).json({ error: 'Result must be pass or fail' });
   const r = (await pool.query('SELECT * FROM rounds WHERE id=$1 AND drive_id=$2', [round_id, req.appRow.drive_id])).rows[0];
   if (!r) return res.status(400).json({ error: 'Round does not belong to this drive' });
   await pool.query(`INSERT INTO round_results (application_id, round_id, result, remarks) VALUES ($1,$2,$3,$4)
     ON CONFLICT (application_id, round_id) DO UPDATE SET result=EXCLUDED.result, remarks=EXCLUDED.remarks`,
     [req.params.id, round_id, result, remarks || null]);
-  if (result === 'fail' && ['applied', 'shortlisted'].includes(req.appRow.status)) {
+  if (result === 'fail') {
     await pool.query("UPDATE applications SET status='rejected' WHERE id=$1", [req.params.id]);
   }
   await notify(req.appRow.student_id, `Round "${r.name}" for "${req.appRow.title}": ${result.toUpperCase()}`, 'result');

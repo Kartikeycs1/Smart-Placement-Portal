@@ -3,7 +3,9 @@ const multer = require('multer');
 const path = require('path');
 const crypto = require('crypto');
 const pool = require('../config/db');
+const fs = require('fs');
 const { auth, role, wrap } = require('../middleware/auth');
+const { BRANCHES, isNum, isInt, isId } = require('../utils/validate');
 
 const upload = multer({
   storage: multer.diskStorage({
@@ -25,7 +27,8 @@ router.get('/profile', auth, role('student'), wrap(async (req, res) => {
 
 router.put('/profile', auth, role('student'), wrap(async (req, res) => {
   const { full_name, branch, cgpa, backlogs, skills } = req.body;
-  if (!full_name || !(cgpa >= 0 && cgpa <= 10) || !(backlogs >= 0)) return res.status(400).json({ error: 'Invalid name, CGPA or backlogs' });
+  if (typeof full_name !== 'string' || !full_name.trim() || !BRANCHES.includes(branch) || !isNum(cgpa, 0, 10) || !isInt(backlogs, 0))
+    return res.status(400).json({ error: 'Invalid name, branch, CGPA or backlogs' });
   const cur = (await pool.query('SELECT branch, cgpa, backlogs FROM students WHERE user_id=$1', [req.user.id])).rows[0];
   await pool.query('UPDATE students SET full_name=$1, branch=$2, cgpa=$3, backlogs=$4, skills=$5 WHERE user_id=$6',
     [full_name, branch, cgpa, backlogs, skills || '', req.user.id]);
@@ -37,14 +40,22 @@ router.put('/profile', auth, role('student'), wrap(async (req, res) => {
 
 router.post('/resume', auth, role('student'), upload.single('resume'), wrap(async (req, res) => {
   if (!req.file) return res.status(400).json({ error: 'PDF file required' });
+  const old = (await pool.query('SELECT resume_path FROM students WHERE user_id=$1', [req.user.id])).rows[0]?.resume_path;
   await pool.query('UPDATE students SET resume_path=$1 WHERE user_id=$2', [req.file.filename, req.user.id]);
+  if (old) fs.unlink(path.join(__dirname, '..', 'uploads', old), () => {}); // don't leave orphaned files
   res.json({ message: 'Resume uploaded' });
 }));
 
-// Self, company, or admin can view a resume
+// Allowed: the student themself, the TPO, or a company that has an application from this student
 router.get('/:userId/resume', auth, wrap(async (req, res) => {
+  if (!isId(req.params.userId)) return res.status(400).json({ error: 'Invalid id' });
   const id = Number(req.params.userId);
   if (req.user.role === 'student' && req.user.id !== id) return res.status(403).json({ error: 'Forbidden' });
+  if (req.user.role === 'company') {
+    const { rowCount } = await pool.query(
+      'SELECT 1 FROM applications a JOIN drives d ON d.id=a.drive_id WHERE a.student_id=$1 AND d.company_id=$2 LIMIT 1', [id, req.user.id]);
+    if (!rowCount) return res.status(403).json({ error: 'Forbidden' });
+  }
   const { rows } = await pool.query('SELECT resume_path FROM students WHERE user_id=$1', [id]);
   if (!rows[0]?.resume_path) return res.status(404).json({ error: 'No resume' });
   res.sendFile(path.join(__dirname, '..', 'uploads', rows[0].resume_path));
