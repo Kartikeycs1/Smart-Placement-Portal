@@ -1,0 +1,41 @@
+import { useState } from 'react';
+import { api } from '../api.js';
+
+const BRANCHES = ['CSE', 'IT', 'ECE', 'EE', 'ME', 'CE'];
+
+export default function Register() {
+  const [role, setRole] = useState('student');
+  const [f, setF] = useState({ branch: 'CSE', backlogs: 0, cgpa: '' });
+  const [msg, setMsg] = useState(null);
+  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  const submit = async (e) => {
+    e.preventDefault();
+    try {
+      const body = { ...f, role, cgpa: Number(f.cgpa), backlogs: Number(f.backlogs) };
+      const r = await api('/auth/register', { method: 'POST', body });
+      setMsg({ t: 'info', m: r.message });
+    } catch (e2) { setMsg({ t: 'err', m: e2.message }); }
+  };
+  return (
+    <form className="card" style={{ maxWidth: 500, margin: '24px auto' }} onSubmit={submit}>
+      <h2>Register</h2>
+      {msg && <div className={'msg ' + msg.t}>{msg.m}</div>}
+      <label>I am a</label>
+      <select value={role} onChange={(e) => setRole(e.target.value)}><option value="student">Student</option><option value="company">Company / Recruiter</option></select>
+      <label>Email</label><input type="email" required onChange={set('email')} />
+      <label>Password (min 8 chars)</label><input type="password" minLength={8} required onChange={set('password')} />
+      {role === 'student' ? (<>
+        <label>Full name</label><input required onChange={set('full_name')} />
+        <label>Roll number</label><input required onChange={set('roll_no')} />
+        <label>Branch</label><select value={f.branch} onChange={set('branch')}>{BRANCHES.map((b) => <option key={b}>{b}</option>)}</select>
+        <div className="row"><div><label>CGPA</label><input type="number" step="0.01" min="0" max="10" required onChange={set('cgpa')} /></div>
+        <div><label>Active backlogs</label><input type="number" min="0" value={f.backlogs} onChange={set('backlogs')} /></div></div>
+      </>) : (<>
+        <label>Company name</label><input required onChange={set('name')} />
+        <label>Website</label><input onChange={set('website')} />
+        <label>About</label><textarea rows={3} onChange={set('description')} />
+      </>)}
+      <button>Create account</button>
+    </form>
+  );
+}

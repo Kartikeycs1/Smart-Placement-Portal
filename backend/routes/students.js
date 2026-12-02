@@ -1,0 +1,53 @@
+const router = require('express').Router();
+const multer = require('multer');
+const path = require('path');
+const crypto = require('crypto');
+const pool = require('../config/db');
+const { auth, role, wrap } = require('../middleware/auth');
+
+const upload = multer({
+  storage: multer.diskStorage({
+    destination: path.join(__dirname, '..', 'uploads'),
+    filename: (req, file, cb) => cb(null, crypto.randomUUID() + '.pdf'),
+  }),
+  limits: { fileSize: 2 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    const ok = file.mimetype === 'application/pdf';
+    cb(ok ? null : new Error('Only PDF resumes allowed'), ok);
+  },
+});
+
+router.get('/profile', auth, role('student'), wrap(async (req, res) => {
+  const { rows } = await pool.query(
+    'SELECT s.*, u.email, u.is_verified FROM students s JOIN users u ON u.id=s.user_id WHERE s.user_id=$1', [req.user.id]);
+  res.json(rows[0]);
+}));
+
+router.put('/profile', auth, role('student'), wrap(async (req, res) => {
+  const { full_name, branch, cgpa, backlogs, skills } = req.body;
+  if (!full_name || !(cgpa >= 0 && cgpa <= 10) || !(backlogs >= 0)) return res.status(400).json({ error: 'Invalid name, CGPA or backlogs' });
+  const cur = (await pool.query('SELECT branch, cgpa, backlogs FROM students WHERE user_id=$1', [req.user.id])).rows[0];
+  await pool.query('UPDATE students SET full_name=$1, branch=$2, cgpa=$3, backlogs=$4, skills=$5 WHERE user_id=$6',
+    [full_name, branch, cgpa, backlogs, skills || '', req.user.id]);
+  // Academic data changed -> TPO must re-verify (prevents inflating eligibility)
+  const changed = cur.branch !== branch || Number(cur.cgpa) !== Number(cgpa) || Number(cur.backlogs) !== Number(backlogs);
+  if (changed) await pool.query('UPDATE users SET is_verified=false WHERE id=$1', [req.user.id]);
+  res.json({ message: changed ? 'Saved. Academic details changed, so the TPO must verify again.' : 'Profile saved.' });
+}));
+
+router.post('/resume', auth, role('student'), upload.single('resume'), wrap(async (req, res) => {
+  if (!req.file) return res.status(400).json({ error: 'PDF file required' });
+  await pool.query('UPDATE students SET resume_path=$1 WHERE user_id=$2', [req.file.filename, req.user.id]);
+  res.json({ message: 'Resume uploaded' });
+}));
+
+// Self, company, or admin can view a resume
+router.get('/:userId/resume', auth, wrap(async (req, res) => {
+  const id = Number(req.params.userId);
+  if (req.user.role === 'student' && req.user.id !== id) return res.status(403).json({ error: 'Forbidden' });
+  const { rows } = await pool.query('SELECT resume_path FROM students WHERE user_id=$1', [id]);
+  if (!rows[0]?.resume_path) return res.status(404).json({ error: 'No resume' });
+  res.sendFile(path.join(__dirname, '..', 'uploads', rows[0].resume_path));
+}));
+
+module.exports = router;

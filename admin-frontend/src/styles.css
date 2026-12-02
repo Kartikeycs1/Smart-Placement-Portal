@@ -1,0 +1,23 @@
+:root { --bg:#f5f6fa; --card:#fff; --ink:#1f2937; --muted:#6b7280; --brand:#2563eb; --ok:#16a34a; --bad:#dc2626; --line:#e5e7eb; }
+* { box-sizing: border-box; }
+body { margin:0; font-family: system-ui, sans-serif; background:var(--bg); color:var(--ink); }
+nav { display:flex; justify-content:space-between; align-items:center; background:var(--brand); color:#fff; padding:12px 24px; position:relative; }
+nav a, nav button.link { color:#fff; background:none; border:none; cursor:pointer; margin-left:16px; font-size:14px; }
+main { max-width:1000px; margin:24px auto; padding:0 16px; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; margin-bottom:16px; }
+h2 { margin-top:0; }
+input, select, textarea { width:100%; padding:8px; margin:4px 0 10px; border:1px solid #ccd; border-radius:6px; font:inherit; }
+label { font-size:13px; color:var(--muted); }
+button { background:var(--brand); color:#fff; border:none; padding:8px 14px; border-radius:6px; cursor:pointer; font:inherit; }
+button.ok { background:var(--ok); } button.bad { background:var(--bad); } button.ghost { background:#e5e7eb; color:var(--ink); }
+button:disabled { opacity:.5; cursor:not-allowed; }
+.row { display:flex; gap:12px; flex-wrap:wrap; } .row > * { flex:1; min-width:160px; }
+.tabs button { margin-right:8px; } .tabs { margin-bottom:16px; }
+table { width:100%; border-collapse:collapse; font-size:14px; } th, td { text-align:left; padding:8px; border-bottom:1px solid var(--line); }
+.badge { padding:2px 8px; border-radius:999px; font-size:12px; background:#e0e7ff; }
+.badge.selected, .badge.pass, .badge.approved { background:#dcfce7; } .badge.rejected, .badge.fail { background:#fee2e2; } .badge.shortlisted { background:#fef9c3; }
+.msg { padding:8px 12px; border-radius:6px; margin-bottom:12px; } .msg.err { background:#fee2e2; } .msg.info { background:#dbeafe; }
+.bell { position:relative; } .dropdown { position:absolute; right:0; top:32px; width:320px; max-height:360px; overflow:auto; background:#fff; color:var(--ink); border:1px solid var(--line); border-radius:8px; z-index:5; }
+.dropdown div { padding:8px 12px; border-bottom:1px solid var(--line); font-size:13px; } .dropdown .unread { background:#eff6ff; }
+.stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; } .stat { text-align:center; } .stat b { font-size:28px; display:block; }
+.small { font-size:12px; color:var(--muted); }

@@ -1,0 +1,57 @@
+# Smart Campus Placement Portal (Agile / Scrum project)
+
+React + Node/Express + PostgreSQL. Roles: Student, Company, TPO (admin).
+
+## Setup (about 10 minutes)
+Prerequisites: Node 18+, PostgreSQL 14+.
+
+```bash
+# 1. Database
+createdb placement_portal
+psql postgres://postgres:password@localhost:5432/placement_portal -f database/schema.sql
+
+# 2. Backend
+cd backend
+cp .env.example .env        # edit DATABASE_URL and JWT_SECRET
+npm install
+npm run create-admin        # creates the TPO login from ADMIN_EMAIL / ADMIN_PASSWORD
+npm run dev                 # http://localhost:5000
+
+# 3. User portal: students + companies (new terminal)
+cd frontend
+npm install
+npm run dev                 # http://localhost:5173
+
+# 4. Admin portal: TPO only (new terminal)
+cd admin-frontend
+npm install
+npm run dev                 # http://localhost:5174
+```
+
+Tests: `cd backend && npm test`
+
+## Demo flow
+1. Register a student and a company (Register page).
+2. Open the admin portal (port 5174), log in as TPO, then verify both accounts.
+3. Company creates a drive with criteria, TPO approves it.
+4. Student sees it under "Drives" (only if eligible), applies.
+5. Company adds rounds, records pass/fail, shortlists/selects.
+6. Student sees status and round results; TPO views reports and exports CSV.
+
+## API summary
+| Area | Endpoints |
+|---|---|
+| Auth | POST /api/auth/register, /login; GET /me |
+| Student | GET/PUT /api/students/profile; POST /resume; GET /:userId/resume |
+| Drives | POST /api/drives; GET /mine, /eligible, /pending; PATCH /:id/status; GET /:id/applicants; GET/POST /:id/rounds |
+| Applications | POST /api/applications/drives/:id/apply; GET /mine; PATCH /:id/status; POST /:id/results |
+| Admin | GET /api/admin/users/pending; PATCH /users/:id/verify; GET /reports/summary, /reports/export.csv |
+| Notifications | GET /api/notifications; PATCH /read-all |
+
+## Security already built in
+bcrypt hashing, JWT with role checks on the backend, helmet, rate limiting on auth, parameterised SQL,
+PDF-only resume upload with size limit, UUID file names, CSV formula-injection protection,
+TPO re-verification when academic data changes.
+
+## Scrum evidence
+Keep sprint backlog, burndown and retrospectives in /documentation (see the synopsis for the 5-sprint plan).
