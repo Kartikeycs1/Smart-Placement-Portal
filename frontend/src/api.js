@@ -13,5 +13,17 @@ export async function api(path, { method = 'GET', body, form } = {}) {
   if (!res.ok) throw new Error(data.error || 'Request failed');
   return data;
 }
+export const getUser = () => {
+  try {
+    const user = localStorage.getItem('user');
 
-export const getUser = () => JSON.parse(localStorage.getItem('user') || 'null');
+    if (!user || user === 'undefined') {
+      return null;
+    }
+
+    return JSON.parse(user);
+  } catch (error) {
+    localStorage.removeItem('user');
+    return null;
+  }
+};
