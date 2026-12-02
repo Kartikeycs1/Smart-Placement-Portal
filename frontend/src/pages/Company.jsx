@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { api } from '../api.js';
+import { api, getUser } from '../api.js';
+import Shell from '../Shell.jsx';
 
 const BRANCHES = ['CSE', 'IT', 'ECE', 'EE', 'ME', 'CE'];
 const Badge = ({ v }) => <span className={'badge ' + v}>{v}</span>;
@@ -36,7 +37,8 @@ export default function Company() {
   const resume = async (uid) => { const blob = await api(`/students/${uid}/resume`); window.open(URL.createObjectURL(blob)); };
 
   return (
-    <>
+    <Shell name={getUser()?.email?.split('@')[0]} nav={[{ to: '/company', label: 'Dashboard', icon: 'home', end: true }]}
+      title="Your placement drives" subtitle="Create drives, review applicants and record round results.">
       {msg && <div className={'msg ' + msg.t}>{msg.m}</div>}
       <form className="card" onSubmit={create}>
         <h2>Create placement drive</h2>
@@ -76,6 +78,6 @@ export default function Company() {
             <td>{NEXT[a.status].map((s) => <button key={s} className={s === 'rejected' ? 'bad' : 'ok'} style={{ marginRight: 4 }} onClick={() => run(() => api(`/applications/${a.id}/status`, { method: 'PATCH', body: { status: s } }), true)}>{s}</button>)}</td>
           </tr>))}
         </tbody></table></div>)}
-    </>
+    </Shell>
   );
 }
