@@ -6,7 +6,7 @@ export async function api(path, { method = 'GET', body, form } = {}) {
   if (form) payload = form;
   else if (body) { headers['Content-Type'] = 'application/json'; payload = JSON.stringify(body); }
   const res = await fetch('/api' + path, { method, headers, body: payload });
-  if (res.status === 401 && token) { localStorage.clear(); window.location.href = '/login'; }
+  if (res.status === 401 && token) { localStorage.removeItem('token'); localStorage.removeItem('user'); window.location.href = '/login'; }
   const isJson = (res.headers.get('content-type') || '').includes('json');
   const data = isJson ? await res.json() : await res.blob();
   if (!res.ok) throw new Error(data.error || 'Request failed');

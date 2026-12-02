@@ -17,7 +17,12 @@ export default function Register() {
     } catch (e2) { setMsg({ t: 'err', m: e2.message }); }
   };
   return (
-    <form className="card" style={{ maxWidth: 500, margin: '24px auto' }} onSubmit={submit}>
+    <div className="auth">
+    <aside className="auth-aside">
+      <h1>Create your placement account.</h1>
+      <p>Students and companies register here. The TPO verifies each account before it can apply or post drives.</p>
+    </aside>
+    <form className="auth-form" onSubmit={submit}>
       <h2>Register</h2>
       {msg && <div className={'msg ' + msg.t}>{msg.m}</div>}
       <label>I am a</label>
@@ -37,5 +42,6 @@ export default function Register() {
       </>)}
       <button>Create account</button>
     </form>
+    </div>
   );
 }

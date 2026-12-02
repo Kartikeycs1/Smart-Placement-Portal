@@ -37,7 +37,7 @@ export default function Student() {
       </div>
 
       {tab === 'drives' && (<div className="card"><h2>Drives you are eligible for</h2>
-        {drives.length === 0 && <p>No open eligible drives right now.</p>}
+        {drives.length === 0 && <p>No open drives match your profile yet. New drives show up here once the TPO approves them.</p>}
         {drives.map((d) => (
           <div key={d.id} className="card">
             <strong>{d.title}</strong> — {d.company} <span className="small">({d.location || 'Location TBA'})</span>

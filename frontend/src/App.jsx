@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Routes, Route, Navigate, Link, useNavigate } from 'react-router-dom';
 import { api, getUser } from './api.js';
+import ThemeSwitcher from './ThemeSwitcher.jsx';
 import Login from './pages/Login.jsx';
 import Register from './pages/Register.jsx';
 import Student from './pages/Student.jsx';
@@ -18,7 +19,7 @@ function Notifications() {
   };
   return (
     <span className="bell">
-      <button className="link" onClick={toggle}>🔔 {unread > 0 && `(${unread})`}</button>
+      <button className="link" onClick={toggle}>Alerts{unread > 0 && <span className="count">{unread}</span>}</button>
       {open && (
         <div className="dropdown">
           {items.length === 0 && <div>No notifications</div>}
@@ -42,14 +43,15 @@ function Protected({ role, children }) {
 export default function App() {
   const user = getUser();
   const nav = useNavigate();
-  const logout = () => { localStorage.clear(); nav('/login'); window.location.reload(); };
+  const logout = () => { localStorage.removeItem('token'); localStorage.removeItem('user'); nav('/login'); window.location.reload(); };
   const home = user ? `/${user.role}` : '/login';
   return (
     <>
       <nav>
-        <strong>🎓 Smart Campus Placement Portal</strong>
+        <span className="brand"><span className="mark" />Placement Portal</span>
         <span>
-          {user ? (<><Notifications /><span style={{ marginLeft: 16 }}>{user.email} ({user.role})</span>
+          <ThemeSwitcher />
+          {user ? (<><Notifications /><span className="who">{user.email}</span>
             <button className="link" onClick={logout}>Logout</button></>)
             : (<><Link to="/login">Login</Link><Link to="/register">Register</Link></>)}
         </span>

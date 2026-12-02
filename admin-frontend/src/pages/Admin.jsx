@@ -34,13 +34,13 @@ export default function Admin() {
         <button onClick={exportCsv}>Export placed students (CSV)</button></div>)}
 
       <div className="card"><h2>Pending verifications</h2>
-        {users.length === 0 && <p>None 🎉</p>}
+        {users.length === 0 && <p className="small">Nothing waiting.</p>}
         <table><tbody>{users.map((u) => (<tr key={u.id}><td>{u.name}<div className="small">{u.email} · {u.role}</div></td>
           <td>{u.role === 'student' ? `${u.roll_no} · ${u.branch} · CGPA ${u.cgpa} · backlogs ${u.backlogs}` : u.website}</td>
           <td><button className="ok" onClick={() => act(() => api(`/admin/users/${u.id}/verify`, { method: 'PATCH' }))}>Verify</button></td></tr>))}</tbody></table></div>
 
       <div className="card"><h2>Drives awaiting approval</h2>
-        {drives.length === 0 && <p>None 🎉</p>}
+        {drives.length === 0 && <p className="small">Nothing waiting.</p>}
         {drives.map((d) => (<div key={d.id} className="card"><strong>{d.title}</strong> — {d.company}
           <p className="small">{d.package_lpa ?? 'NA'} LPA · CGPA ≥ {d.min_cgpa} · backlogs ≤ {d.max_backlogs} · {d.branches.length ? d.branches.join(', ') : 'All branches'} · deadline {new Date(d.deadline).toLocaleString()}</p>
           <button className="ok" onClick={() => act(() => api(`/drives/${d.id}/status`, { method: 'PATCH', body: { status: 'approved' } }))}>Approve</button>{' '}

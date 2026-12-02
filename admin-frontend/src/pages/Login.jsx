@@ -14,12 +14,18 @@ export default function Login({ onLogin }) {
     } catch (e2) { setErr(e2.message); }
   };
   return (
-    <form className="card" style={{ maxWidth: 400, margin: '40px auto' }} onSubmit={submit}>
-      <h2>TPO Admin Login</h2>
-      {err && <div className="msg err">{err}</div>}
-      <label>Email</label><input type="email" required value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />
-      <label>Password</label><input type="password" required value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} />
-      <button>Login</button>
-    </form>
+    <div className="auth">
+      <aside className="auth-aside">
+        <h1>Verify, approve, report.</h1>
+        <p>Check student and company accounts, approve placement drives, and export final placement numbers.</p>
+      </aside>
+      <form className="auth-form" onSubmit={submit}>
+        <h2>TPO sign in</h2>
+        {err && <div className="msg err">{err}</div>}
+        <label>Email</label><input type="email" required value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />
+        <label>Password</label><input type="password" required value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} />
+        <button>Sign in</button>
+      </form>
+    </div>
   );
 }

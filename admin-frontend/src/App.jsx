@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api, getUser } from './api.js';
+import ThemeSwitcher from './ThemeSwitcher.jsx';
 import Login from './pages/Login.jsx';
 import Admin from './pages/Admin.jsx';
 
@@ -15,7 +16,7 @@ function Notifications() {
   };
   return (
     <span className="bell">
-      <button className="link" onClick={toggle}>🔔 {unread > 0 && `(${unread})`}</button>
+      <button className="link" onClick={toggle}>Alerts{unread > 0 && <span className="count">{unread}</span>}</button>
       {open && (
         <div className="dropdown">
           {items.length === 0 && <div>No notifications</div>}
@@ -31,13 +32,13 @@ function Notifications() {
 
 export default function App() {
   const [user, setUser] = useState(() => { const u = getUser(); return u?.role === 'admin' ? u : null; });
-  const logout = () => { localStorage.clear(); setUser(null); };
+  const logout = () => { localStorage.removeItem('token'); localStorage.removeItem('user'); setUser(null); };
   return (
     <>
       <nav>
-        <strong>🛡️ TPO Admin Portal</strong>
-        {user && <span><Notifications /><span style={{ marginLeft: 16 }}>{user.email}</span>
-          <button className="link" onClick={logout}>Logout</button></span>}
+        <span className="brand"><span className="mark" />Placement Portal <small>TPO office</small></span>
+        <span><ThemeSwitcher />{user && <><Notifications /><span className="who">{user.email}</span>
+          <button className="link" onClick={logout}>Logout</button></>}</span>
       </nav>
       <main>{user ? <Admin /> : <Login onLogin={setUser} />}</main>
     </>
