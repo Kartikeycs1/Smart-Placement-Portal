@@ -70,6 +70,7 @@ router.post('/admin-login', loginHandler(true));   // TPO admin only
 
 // ---- Password reset: one-time link, valid 30 minutes, token stored only as a hash ----
 const sha = (t) => crypto.createHash('sha256').update(t).digest('hex');
+const mask = (e) => e.replace(/^(.).*(@.*)$/, '$1***$2'); // k***@gmail.com, so logs don't hold full addresses
 
 router.post('/forgot-password', wrap(async (req, res) => {
   const email = typeof req.body.email === 'string' ? req.body.email.trim().toLowerCase() : '';
@@ -79,14 +80,15 @@ router.post('/forgot-password', wrap(async (req, res) => {
     // The admin portal only resets admin accounts; the user portal only resets students/companies
     const isAdminPortal = req.body.admin === true;
     const u = (await pool.query(`SELECT id, email FROM users WHERE email=$1 AND (role='admin') = $2`, [email, isAdminPortal])).rows[0];
-    if (!u) return;
+    if (!u) { console.log(`[reset] no ${isAdminPortal ? 'admin' : 'student/company'} account for ${mask(email)}; nothing sent`); return; }
     const token = crypto.randomBytes(32).toString('hex');
     await pool.query('UPDATE password_resets SET used=true WHERE user_id=$1 AND NOT used', [u.id]);
     await pool.query("INSERT INTO password_resets (user_id, token_hash, expires_at) VALUES ($1,$2, now() + interval '30 minutes')", [u.id, sha(token)]);
     const origins = (process.env.CLIENT_ORIGIN || '').split(',').map((o) => o.trim());
     const base = ((isAdminPortal ? (process.env.ADMIN_APP_URL || origins[1]) : (process.env.APP_URL || origins[0])) || '').trim().replace(/\/$/, '');
-    await sendMail(u.email, 'Placement Portal: reset your password',
+    const sent = await sendMail(u.email, 'Placement Portal: reset your password',
       `Use this link to set a new password (valid for 30 minutes):\n\n${base}/reset-password?token=${token}\n\nIf you did not ask for this, ignore this email.`);
+    if (sent) console.log(`[reset] email handed to the mail service for ${mask(u.email)} (link base ${base || 'EMPTY - set APP_URL'})`);
   } catch (e) { console.error('Password reset email failed:', e.message); }
 }));
 
