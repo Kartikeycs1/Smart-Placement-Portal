@@ -37,7 +37,8 @@ v7/v8 add profile photos, company logos and password reset. Re-run the schema on
 ## Password reset emails
 The reset link is emailed, so set `SMTP_HOST/PORT/USER/PASS` and `MAIL_FROM` on the backend (Gmail works with an app password).
 Also set `APP_URL` to the public URL of the user portal. Without SMTP the link is only printed in the server log (fine for local testing).
-TPO (admin) accounts are not reset by email; re-run `npm run create-admin` with a new `ADMIN_PASSWORD`.
+The TPO admin has its own "Forgot password?" on the admin portal; set `ADMIN_APP_URL` to the admin site's public URL.
+Last resort if email is not set up: re-run `npm run create-admin` with a new `ADMIN_PASSWORD`.
 
 ## Demo flow
 1. Register a student and a company (Register page).

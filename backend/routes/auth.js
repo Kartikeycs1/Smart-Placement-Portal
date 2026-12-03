@@ -76,12 +76,15 @@ router.post('/forgot-password', wrap(async (req, res) => {
   // Same answer whether or not the account exists, so this can't be used to find registered emails
   res.json({ message: 'If that email is registered, a reset link has been sent. It is valid for 30 minutes.' });
   try {
-    const u = (await pool.query("SELECT id, email FROM users WHERE email=$1 AND role<>'admin'", [email])).rows[0];
+    // The admin portal only resets admin accounts; the user portal only resets students/companies
+    const isAdminPortal = req.body.admin === true;
+    const u = (await pool.query(`SELECT id, email FROM users WHERE email=$1 AND (role='admin') = $2`, [email, isAdminPortal])).rows[0];
     if (!u) return;
     const token = crypto.randomBytes(32).toString('hex');
     await pool.query('UPDATE password_resets SET used=true WHERE user_id=$1 AND NOT used', [u.id]);
     await pool.query("INSERT INTO password_resets (user_id, token_hash, expires_at) VALUES ($1,$2, now() + interval '30 minutes')", [u.id, sha(token)]);
-    const base = (process.env.APP_URL || (process.env.CLIENT_ORIGIN || '').split(',')[0] || '').trim().replace(/\/$/, '');
+    const origins = (process.env.CLIENT_ORIGIN || '').split(',').map((o) => o.trim());
+    const base = ((isAdminPortal ? (process.env.ADMIN_APP_URL || origins[1]) : (process.env.APP_URL || origins[0])) || '').trim().replace(/\/$/, '');
     await sendMail(u.email, 'Placement Portal: reset your password',
       `Use this link to set a new password (valid for 30 minutes):\n\n${base}/reset-password?token=${token}\n\nIf you did not ask for this, ignore this email.`);
   } catch (e) { console.error('Password reset email failed:', e.message); }

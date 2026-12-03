@@ -3,6 +3,7 @@ import { api, getUser } from './api.js';
 import ThemeSwitcher from './ThemeSwitcher.jsx';
 import Login from './pages/Login.jsx';
 import Admin from './pages/Admin.jsx';
+import { ForgotPassword, ResetPassword } from './pages/Reset.jsx';
 
 function Notifications() {
   const [open, setOpen] = useState(false);
@@ -31,6 +32,7 @@ function Notifications() {
 }
 
 export default function App() {
+  const isReset = window.location.pathname === '/reset-password';
   const [user, setUser] = useState(() => { const u = getUser(); return u?.role === 'admin' ? u : null; });
   const logout = () => { localStorage.removeItem('token'); localStorage.removeItem('user'); setUser(null); };
   return (
@@ -40,7 +42,7 @@ export default function App() {
         <span><ThemeSwitcher />{user && <><Notifications /><span className="who">{user.email}</span>
           <button className="link" onClick={logout}>Logout</button></>}</span>
       </nav>
-      <main>{user ? <Admin /> : <Login onLogin={setUser} />}</main>
+      <main>{isReset ? <ResetPassword /> : user ? <Admin /> : <Login onLogin={setUser} />}</main>
     </>
   );
 }
