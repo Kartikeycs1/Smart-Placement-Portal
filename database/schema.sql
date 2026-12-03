@@ -83,3 +83,18 @@ CREATE TABLE IF NOT EXISTS notifications (
 CREATE INDEX IF NOT EXISTS idx_drives_status_deadline ON drives(status, deadline);
 CREATE INDEX IF NOT EXISTS idx_apps_student ON applications(student_id);
 CREATE INDEX IF NOT EXISTS idx_notif_user ON notifications(user_id, is_read);
+
+-- v7: profile photo (small cropped JPEG kept in the DB so it survives redeploys) and password reset
+ALTER TABLE students ADD COLUMN IF NOT EXISTS avatar BYTEA;
+
+CREATE TABLE IF NOT EXISTS password_resets (
+  id         SERIAL PRIMARY KEY,
+  user_id    INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  token_hash TEXT NOT NULL UNIQUE,            -- sha256 of the emailed token; the token itself is never stored
+  expires_at TIMESTAMPTZ NOT NULL,
+  used       BOOLEAN NOT NULL DEFAULT false
+);
+CREATE INDEX IF NOT EXISTS idx_resets_user ON password_resets(user_id);
+
+-- v8: company logo (small cropped JPEG kept in the DB)
+ALTER TABLE companies ADD COLUMN IF NOT EXISTS logo BYTEA;

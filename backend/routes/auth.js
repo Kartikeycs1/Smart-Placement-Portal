@@ -1,7 +1,9 @@
 const router = require('express').Router();
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
+const crypto = require('crypto');
 const pool = require('../config/db');
+const { sendMail } = require('../utils/notify');
 const { auth, wrap } = require('../middleware/auth');
 
 const { BRANCHES, isNum, isInt } = require('../utils/validate');
@@ -65,6 +67,41 @@ const loginHandler = (adminPortal) => wrap(async (req, res) => {
 
 router.post('/login', loginHandler(false));        // student / company only
 router.post('/admin-login', loginHandler(true));   // TPO admin only
+
+// ---- Password reset: one-time link, valid 30 minutes, token stored only as a hash ----
+const sha = (t) => crypto.createHash('sha256').update(t).digest('hex');
+
+router.post('/forgot-password', wrap(async (req, res) => {
+  const email = typeof req.body.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+  // Same answer whether or not the account exists, so this can't be used to find registered emails
+  res.json({ message: 'If that email is registered, a reset link has been sent. It is valid for 30 minutes.' });
+  try {
+    const u = (await pool.query("SELECT id, email FROM users WHERE email=$1 AND role<>'admin'", [email])).rows[0];
+    if (!u) return;
+    const token = crypto.randomBytes(32).toString('hex');
+    await pool.query('UPDATE password_resets SET used=true WHERE user_id=$1 AND NOT used', [u.id]);
+    await pool.query("INSERT INTO password_resets (user_id, token_hash, expires_at) VALUES ($1,$2, now() + interval '30 minutes')", [u.id, sha(token)]);
+    const base = (process.env.APP_URL || (process.env.CLIENT_ORIGIN || '').split(',')[0] || '').trim().replace(/\/$/, '');
+    await sendMail(u.email, 'Placement Portal: reset your password',
+      `Use this link to set a new password (valid for 30 minutes):\n\n${base}/reset-password?token=${token}\n\nIf you did not ask for this, ignore this email.`);
+  } catch (e) { console.error('Password reset email failed:', e.message); }
+}));
+
+router.post('/reset-password', wrap(async (req, res) => {
+  const { token, password } = req.body;
+  if (typeof token !== 'string' || !/^[a-f0-9]{64}$/.test(token)) return res.status(400).json({ error: 'Invalid or expired reset link' });
+  if (typeof password !== 'string' || password.length < 8 || Buffer.byteLength(password) > 72) return res.status(400).json({ error: 'Password must be 8-72 characters' });
+  const hash = await bcrypt.hash(password, 12);
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const r = await client.query('UPDATE password_resets SET used=true WHERE token_hash=$1 AND NOT used AND expires_at > now() RETURNING user_id', [sha(token)]);
+    if (!r.rows[0]) { await client.query('ROLLBACK'); return res.status(400).json({ error: 'Invalid or expired reset link' }); }
+    await client.query('UPDATE users SET password_hash=$1 WHERE id=$2', [hash, r.rows[0].user_id]);
+    await client.query('COMMIT');
+    res.json({ message: 'Password updated. You can sign in now.' });
+  } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+}));
 
 router.get('/me', auth, wrap(async (req, res) => {
   const { rows } = await pool.query('SELECT id, email, role, is_verified FROM users WHERE id=$1', [req.user.id]);

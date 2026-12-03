@@ -30,6 +30,15 @@ npm run dev                 # http://localhost:5174
 
 Tests: `cd backend && npm test`
 
+## Upgrading an existing database (v7)
+v7/v8 add profile photos, company logos and password reset. Re-run the schema on every database you use (it is safe to repeat):
+`psql "<DATABASE_URL>" -f database/schema.sql`
+
+## Password reset emails
+The reset link is emailed, so set `SMTP_HOST/PORT/USER/PASS` and `MAIL_FROM` on the backend (Gmail works with an app password).
+Also set `APP_URL` to the public URL of the user portal. Without SMTP the link is only printed in the server log (fine for local testing).
+TPO (admin) accounts are not reset by email; re-run `npm run create-admin` with a new `ADMIN_PASSWORD`.
+
 ## Demo flow
 1. Register a student and a company (Register page).
 2. Open the admin portal (port 5174), log in as TPO, then verify both accounts.
@@ -47,6 +56,9 @@ Tests: `cd backend && npm test`
 | Applications | POST /api/applications/drives/:id/apply; GET /mine; PATCH /:id/status; POST /:id/results |
 | Admin | GET /api/admin/users/pending; PATCH /users/:id/verify; GET /reports/summary, /reports/export.csv |
 | Notifications | GET /api/notifications; PATCH /read-all |
+| Profile photo | GET/POST/DELETE /api/students/avatar |
+| Company logo | GET/POST/DELETE /api/companies/logo; GET /api/companies/profile |
+| Password reset | POST /api/auth/forgot-password, /reset-password |
 
 ## Security already built in
 bcrypt hashing, JWT with role checks on the backend, helmet, rate limiting on auth, parameterised SQL,

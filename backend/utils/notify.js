@@ -9,6 +9,12 @@ const transporter = process.env.SMTP_HOST
     })
   : null;
 
+async function sendMail(to, subject, text) {
+  if (!transporter) { console.log(`[mail skipped: SMTP not configured] to=${to} subject=${subject}\n${text}`); return false; }
+  await transporter.sendMail({ from: process.env.MAIL_FROM, to, subject, text });
+  return true;
+}
+
 async function notify(userId, message, type = 'info') {
   await pool.query('INSERT INTO notifications (user_id, message, type) VALUES ($1,$2,$3)', [userId, message, type]);
   if (!transporter) return;
@@ -21,4 +27,4 @@ async function notify(userId, message, type = 'info') {
     console.error('Email failed:', e.message); // never block the main request on email
   }
 }
-module.exports = { notify };
+module.exports = { notify, sendMail };

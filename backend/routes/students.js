@@ -21,7 +21,9 @@ const upload = multer({
 
 router.get('/profile', auth, role('student'), wrap(async (req, res) => {
   const { rows } = await pool.query(
-    'SELECT s.*, u.email, u.is_verified FROM students s JOIN users u ON u.id=s.user_id WHERE s.user_id=$1', [req.user.id]);
+    `SELECT s.user_id, s.full_name, s.roll_no, s.branch, s.cgpa, s.backlogs, s.skills, s.resume_path,
+            (s.avatar IS NOT NULL) AS has_avatar, u.email, u.is_verified
+     FROM students s JOIN users u ON u.id=s.user_id WHERE s.user_id=$1`, [req.user.id]);
   res.json(rows[0]);
 }));
 
@@ -36,6 +38,31 @@ router.put('/profile', auth, role('student'), wrap(async (req, res) => {
   const changed = cur.branch !== branch || Number(cur.cgpa) !== Number(cgpa) || Number(cur.backlogs) !== Number(backlogs);
   if (changed) await pool.query('UPDATE users SET is_verified=false WHERE id=$1', [req.user.id]);
   res.json({ message: changed ? 'Saved. Academic details changed, so the TPO must verify again.' : 'Profile saved.' });
+}));
+
+// ---- Profile photo: the browser sends a small cropped JPEG; we verify it really is one ----
+const avatarUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 300 * 1024 },
+  fileFilter: (req, file, cb) => cb(file.mimetype === 'image/jpeg' ? null : new Error('Only JPEG photos allowed'), file.mimetype === 'image/jpeg'),
+});
+
+router.post('/avatar', auth, role('student'), avatarUpload.single('avatar'), wrap(async (req, res) => {
+  const b = req.file?.buffer;
+  if (!b || b.length < 4 || b[0] !== 0xff || b[1] !== 0xd8 || b[2] !== 0xff) return res.status(400).json({ error: 'Only JPEG photos allowed' });
+  await pool.query('UPDATE students SET avatar=$1 WHERE user_id=$2', [b, req.user.id]);
+  res.json({ message: 'Profile photo updated' });
+}));
+
+router.delete('/avatar', auth, role('student'), wrap(async (req, res) => {
+  await pool.query('UPDATE students SET avatar=NULL WHERE user_id=$1', [req.user.id]);
+  res.json({ message: 'Profile photo removed' });
+}));
+
+router.get('/avatar', auth, role('student'), wrap(async (req, res) => {
+  const { rows } = await pool.query('SELECT avatar FROM students WHERE user_id=$1', [req.user.id]);
+  if (!rows[0]?.avatar) return res.status(404).json({ error: 'No photo' });
+  res.set({ 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, no-cache' }).send(rows[0].avatar);
 }));
 
 router.post('/resume', auth, role('student'), upload.single('resume'), wrap(async (req, res) => {

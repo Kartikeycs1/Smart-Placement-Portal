@@ -3,11 +3,22 @@ import { api } from '../api.js';
 
 const BRANCHES = ['CSE', 'IT', 'ECE', 'EE', 'ME', 'CE'];
 
+// stop characters that make no sense in these number fields
+const blockKeys = (e) => { if (['e', 'E', '+', '-'].includes(e.key)) e.preventDefault(); };
+
 export default function Register() {
   const [role, setRole] = useState('student');
   const [f, setF] = useState({ branch: 'CSE', backlogs: 0, cgpa: '' });
   const [msg, setMsg] = useState(null);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  // CGPA can't go above 10 (or below 0) and keeps at most 2 decimals, even while typing
+  const setCgpa = (e) => {
+    let v = e.target.value;
+    if (v === '') return setF({ ...f, cgpa: '' });
+    if (!/^\d{0,2}(\.\d{0,2})?$/.test(v)) return;
+    if (Number(v) > 10) v = '10';
+    setF({ ...f, cgpa: v });
+  };
   const submit = async (e) => {
     e.preventDefault();
     try {
@@ -33,8 +44,8 @@ export default function Register() {
         <label>Full name</label><input required onChange={set('full_name')} />
         <label>Roll number</label><input required onChange={set('roll_no')} />
         <label>Branch</label><select value={f.branch} onChange={set('branch')}>{BRANCHES.map((b) => <option key={b}>{b}</option>)}</select>
-        <div className="row"><div><label>CGPA</label><input type="number" step="0.01" min="0" max="10" required onChange={set('cgpa')} /></div>
-        <div><label>Active backlogs</label><input type="number" min="0" value={f.backlogs} onChange={set('backlogs')} /></div></div>
+        <div className="row"><div><label>CGPA</label><input type="number" step="0.01" min="0" max="10" required value={f.cgpa} onChange={setCgpa} onKeyDown={blockKeys} /></div>
+        <div><label>Active backlogs</label><input type="number" min="0" max="50" step="1" value={f.backlogs} onChange={set('backlogs')} onKeyDown={blockKeys} /></div></div>
       </>) : (<>
         <label>Company name</label><input required onChange={set('name')} />
         <label>Website</label><input onChange={set('website')} />

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api, getUser } from '../api.js';
 import Shell from '../Shell.jsx';
+import AvatarEditor from '../AvatarEditor.jsx';
 
 const BRANCHES = ['CSE', 'IT', 'ECE', 'EE', 'ME', 'CE'];
 const Badge = ({ v }) => <span className={'badge ' + v}>{v}</span>;
@@ -14,6 +15,24 @@ export default function Company() {
   const [msg, setMsg] = useState(null);
   const [f, setF] = useState({ title: '', description: '', package_lpa: '', location: '', deadline: '', min_cgpa: 6, max_backlogs: 0, branches: [] });
   const [round, setRound] = useState({ name: '', seq: 1 });
+  const [co, setCo] = useState(null);
+  const [logo, setLogo] = useState(null);
+
+  const loadCompany = async () => {
+    const p = await api('/companies/profile');
+    setCo(p);
+    if (p.has_logo) { const b = await api('/companies/logo'); setLogo((old) => { if (old) URL.revokeObjectURL(old); return URL.createObjectURL(b); }); }
+    else setLogo((old) => { if (old) URL.revokeObjectURL(old); return null; });
+  };
+  useEffect(() => { loadCompany().catch((e) => setMsg({ t: 'err', m: e.message })); }, []);
+  const saveLogo = async (blob) => {
+    const fd = new FormData(); fd.append('logo', blob, 'logo.jpg');
+    await api('/companies/logo', { method: 'POST', form: fd });
+    await loadCompany(); setMsg({ t: 'info', m: 'Company logo updated' });
+  };
+  const removeLogo = async () => { await api('/companies/logo', { method: 'DELETE' }); await loadCompany(); setMsg({ t: 'info', m: 'Company logo removed' }); };
+  const companyName = co?.name || getUser()?.email?.split('@')[0] || '';
+  const initials = companyName.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || '?';
 
   const loadDrives = () => api('/drives/mine').then(setDrives).catch((e) => setMsg({ t: 'err', m: e.message }));
   useEffect(() => { loadDrives(); }, []);
@@ -37,7 +56,7 @@ export default function Company() {
   const resume = async (uid) => { const blob = await api(`/students/${uid}/resume`); window.open(URL.createObjectURL(blob)); };
 
   return (
-    <Shell name={getUser()?.email?.split('@')[0]} nav={[{ to: '/company', label: 'Dashboard', icon: 'home', end: true }]}
+    <Shell name={companyName} avatar={<AvatarEditor label="company logo" url={logo} initials={initials} size={84} onSave={saveLogo} onRemove={removeLogo} />} nav={[{ to: '/company', label: 'Dashboard', icon: 'home', end: true }]}
       title="Your placement drives" subtitle="Create drives, review applicants and record round results.">
       {msg && <div className={'msg ' + msg.t}>{msg.m}</div>}
       <form className="card" onSubmit={create}>

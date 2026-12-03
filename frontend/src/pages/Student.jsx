@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api.js';
 import Shell from '../Shell.jsx';
 import Ring from '../Ring.jsx';
+import AvatarEditor from '../AvatarEditor.jsx';
 
 const BRANCHES = ['CSE', 'IT', 'ECE', 'EE', 'ME', 'CE'];
 const Badge = ({ v }) => <span className={'badge ' + v}>{v}</span>;
@@ -23,10 +24,13 @@ export default function Student() {
   const [apps, setApps] = useState([]);
   const [msg, setMsg] = useState(null);
   const [q, setQ] = useState('');
+  const [photo, setPhoto] = useState(null);
 
   const load = async () => {
     const [p, d, a] = await Promise.all([api('/students/profile'), api('/drives/eligible'), api('/applications/mine')]);
     setProfile(p); setDrives(d); setApps(a);
+    if (p.has_avatar) { const b = await api('/students/avatar'); setPhoto((old) => { if (old) URL.revokeObjectURL(old); return URL.createObjectURL(b); }); }
+    else setPhoto((old) => { if (old) URL.revokeObjectURL(old); return null; });
   };
   useEffect(() => { load().catch((e) => setMsg({ t: 'err', m: e.message })); }, []);
 
@@ -36,12 +40,27 @@ export default function Student() {
   };
   const apply = (id) => run(() => api(`/applications/drives/${id}/apply`, { method: 'POST' }));
   const save = (e) => { e.preventDefault(); run(() => api('/students/profile', { method: 'PUT', body: { ...profile, cgpa: Number(profile.cgpa), backlogs: Number(profile.backlogs) } })); };
+  const savePhoto = async (blob) => {
+    const fd = new FormData(); fd.append('avatar', blob, 'avatar.jpg');
+    await api('/students/avatar', { method: 'POST', form: fd });
+    await load(); setMsg({ t: 'info', m: 'Profile photo updated' });
+  };
+  const removePhoto = async () => { await api('/students/avatar', { method: 'DELETE' }); await load(); setMsg({ t: 'info', m: 'Profile photo removed' }); };
   const upload = (e) => { const fd = new FormData(); fd.append('resume', e.target.files[0]); run(() => api('/students/resume', { method: 'POST', form: fd })); };
 
   if (!profile) return <p style={{ padding: 24 }}>Loading… {msg && <span className="msg err">{msg.m}</span>}</p>;
   const set = (k) => (e) => setProfile({ ...profile, [k]: e.target.value });
 
   const first = profile.full_name.split(' ')[0];
+  const initials = profile.full_name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('');
+  const avatar = (size) => <AvatarEditor url={photo} initials={initials} size={size} onSave={savePhoto} onRemove={removePhoto} />;
+  const setCgpa = (e) => {
+    let v = e.target.value;
+    if (v === '') return setProfile({ ...profile, cgpa: '' });
+    if (!/^\d{0,2}(\.\d{0,2})?$/.test(v)) return;
+    if (Number(v) > 10) v = '10';
+    setProfile({ ...profile, cgpa: v });
+  };
   const needle = q.trim().toLowerCase();
   const shown = drives.filter((d) => !needle || `${d.title} ${d.company}`.toLowerCase().includes(needle));
   const open = drives.filter((d) => !d.applied);
@@ -90,7 +109,7 @@ export default function Student() {
   };
 
   return (
-    <Shell name={profile.full_name} nav={NAV} title={titles[view][0]} subtitle={titles[view][1]}
+    <Shell name={profile.full_name} avatar={avatar(84)} nav={NAV} title={titles[view][0]} subtitle={titles[view][1]}
       search={view === 'dashboard' || view === 'drives' ? q : undefined} onSearch={view === 'dashboard' || view === 'drives' ? setQ : undefined}>
       {!profile.is_verified && <div className="msg info">Your account is waiting for TPO verification. You can browse drives, but applying unlocks after verification.</div>}
       {msg && <div className={'msg ' + msg.t}>{msg.m}</div>}
@@ -177,10 +196,11 @@ export default function Student() {
 
       {view === 'profile' && (
         <form className="panel" onSubmit={save} style={{ maxWidth: 640 }}>
+          <div className="profile-photo">{avatar(110)}<div><strong>Profile photo</strong><p className="small" style={{ margin: '4px 0 0' }}>Hover the photo and click Edit to upload, reposition or delete it.</p></div></div>
           <p className="small">{profile.email} · Roll no {profile.roll_no}. Changing branch, CGPA or backlogs needs TPO re-verification.</p>
           <label>Full name</label><input value={profile.full_name} onChange={set('full_name')} />
           <label>Branch</label><select value={profile.branch} onChange={set('branch')}>{BRANCHES.map((b) => <option key={b}>{b}</option>)}</select>
-          <div className="row"><div><label>CGPA</label><input type="number" step="0.01" min="0" max="10" value={profile.cgpa} onChange={set('cgpa')} /></div>
+          <div className="row"><div><label>CGPA</label><input type="number" step="0.01" min="0" max="10" value={profile.cgpa} onChange={setCgpa} onKeyDown={(e) => ['e', 'E', '+', '-'].includes(e.key) && e.preventDefault()} /></div>
             <div><label>Backlogs</label><input type="number" min="0" value={profile.backlogs} onChange={set('backlogs')} /></div></div>
           <label>Skills (comma separated)</label><input value={profile.skills || ''} onChange={set('skills')} />
           <button>Save profile</button>

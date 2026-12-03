@@ -14,7 +14,7 @@ export const Icon = ({ name }) => (
   <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={ICONS[name]} /></svg>
 );
 
-export default function Shell({ name, nav, title, subtitle, search, onSearch, children }) {
+export default function Shell({ name, nav, title, subtitle, search, onSearch, avatar, children }) {
   const user = getUser();
   const initials = (name || user?.email || '?').split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('');
   const logout = () => { localStorage.removeItem('token'); localStorage.removeItem('user'); window.location.href = '/login'; };
@@ -22,7 +22,7 @@ export default function Shell({ name, nav, title, subtitle, search, onSearch, ch
     <div className="app">
       <aside className="sidebar">
         <div className="side-user">
-          <div className="avatar">{initials}</div>
+          {avatar || <div className="avatar">{initials}</div>}
           <strong>{name || user?.email}</strong>
           <div className="small" style={{ textTransform: 'capitalize' }}>{user?.role}</div>
         </div>

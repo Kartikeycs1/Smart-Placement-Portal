@@ -3,6 +3,8 @@ import { getUser } from './api.js';
 import ThemeSwitcher from './ThemeSwitcher.jsx';
 import Login from './pages/Login.jsx';
 import Register from './pages/Register.jsx';
+import ForgotPassword from './pages/ForgotPassword.jsx';
+import ResetPassword from './pages/ResetPassword.jsx';
 import Student from './pages/Student.jsx';
 import Company from './pages/Company.jsx';
 
@@ -29,6 +31,8 @@ export default function App() {
           <Route path="/" element={<Navigate to={home} />} />
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
+          <Route path="/forgot-password" element={<ForgotPassword />} />
+          <Route path="/reset-password" element={<ResetPassword />} />
           <Route path="/student/:view?" element={<Protected role="student"><Student /></Protected>} />
           <Route path="/company" element={<Protected role="company"><Company /></Protected>} />
         </Routes>
