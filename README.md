@@ -35,6 +35,10 @@ v7/v8 add profile photos, company logos and password reset. Re-run the schema on
 `psql "<DATABASE_URL>" -f database/schema.sql`
 
 ## Password reset emails
+**Render free plan blocks SMTP (ports 25/465/587), so Gmail/SMTP will time out there.** Use Brevo's HTTPS API instead:
+create a free Brevo account, verify your `MAIL_FROM` address under Senders, create an API key and set `BREVO_API_KEY` + `MAIL_FROM` on the backend.
+SMTP still works locally and on paid Render instances.
+
 The reset link is emailed, so set `SMTP_HOST/PORT/USER/PASS` and `MAIL_FROM` on the backend (Gmail works with an app password).
 Also set `APP_URL` to the public URL of the user portal. Without SMTP the link is only printed in the server log (fine for local testing).
 The TPO admin has its own "Forgot password?" on the admin portal; set `ADMIN_APP_URL` to the admin site's public URL.
